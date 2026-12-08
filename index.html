@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>College-town home sale medians</title>
+  <title>College-town home sales report</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -14,36 +14,77 @@
     }
     * { box-sizing: border-box; }
     body {
-      max-width: 58rem;
+      max-width: 76rem;
       margin: 0 auto;
       padding: 2.5rem 1.25rem;
     }
     h1 { margin: 0 0 .5rem; font-size: clamp(2rem, 5vw, 3.25rem); }
-    .intro { max-width: 44rem; color: #4b5565; line-height: 1.6; }
-    .rule {
-      margin: 1.5rem 0;
+    h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); }
+    .intro { max-width: 48rem; color: #4b5565; line-height: 1.6; }
+    .method {
+      margin: 1.5rem 0 2rem;
       padding: 1rem 1.25rem;
       border-left: 4px solid #3767c8;
       background: #eaf0fb;
       border-radius: 0 .5rem .5rem 0;
+      line-height: 1.55;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-      gap: 1rem;
-      margin: 1.5rem 0;
-    }
-    .city-card {
+    .report-section {
+      margin-top: 2rem;
+      padding: clamp(1rem, 3vw, 1.75rem);
       background: white;
       border: 1px solid #dce2ec;
       border-radius: .75rem;
-      padding: 1.25rem;
       box-shadow: 0 2px 10px rgb(23 32 51 / 5%);
     }
-    .city-card h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
-    .median { font-size: 1.75rem; font-weight: 750; color: #244fa1; }
-    .sales { color: #697386; font-size: .875rem; }
+    .answer { color: #34425a; line-height: 1.6; }
+    .answer strong { color: #172033; }
+    .chart-title { margin: 1.5rem 0 .75rem; font-size: 1rem; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem 1.25rem;
+      color: #4b5565;
+      font-size: .875rem;
+      margin: 0 0 1rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: .4rem; }
+    .swatch { width: .8rem; height: .8rem; border-radius: .15rem; }
+    .median-swatch, .median-bar { background: #3767c8; }
+    .mean-swatch, .mean-bar { background: #d97706; }
+    .chart {
+      display: grid;
+      gap: .75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .chart-row { min-width: 0; }
+    .chart-label {
+      display: flex;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .3rem;
+      font-size: .9rem;
+    }
+    .chart-value { color: #4b5565; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bar-track { height: .65rem; background: #edf0f5; border-radius: 1rem; overflow: hidden; }
+    .bar { height: 100%; min-width: 2px; border-radius: inherit; }
+    .paired-bars { display: grid; gap: .25rem; }
+    .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    caption {
+      padding: 0 0 .65rem;
+      text-align: left;
+      font-weight: 700;
+      color: #172033;
+    }
+    th, td { padding: .65rem .75rem; border-bottom: 1px solid #e5e9f0; text-align: left; }
+    th { color: #4b5565; font-size: .875rem; }
+    td:not(:first-child), th:not(:first-child) { text-align: right; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
     .status { color: #697386; }
+    .error { color: #a61b1b; }
     footer {
       margin-top: 3rem;
       padding-top: 1.25rem;
@@ -52,15 +93,53 @@
       font-size: .875rem;
       line-height: 1.5;
     }
+    @media (max-width: 36rem) {
+      body { padding: 1.5rem .75rem; }
+      .report-section { padding: 1rem .75rem; }
+      .chart-label { font-size: .8rem; }
+      th, td { padding: .55rem .45rem; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>Median home sale prices</h1>
-    <p class="intro">Median completed sale prices across 18 college towns in the College-town home sales dataset.</p>
-    <p class="rule"><strong>Rule:</strong> Sales under $10,000 are left out.</p>
-    <p id="status" class="status" role="status">Loading the dataset...</p>
-    <section id="cities" class="grid" aria-label="Median sale price by city"></section>
+    <h1>College-town home sales</h1>
+    <p class="intro">A report on sale prices across the cities and towns in the College-town home sales dataset. Both comparisons are calculated in this page from the source CSV.</p>
+    <p class="method"><strong>How to read this report:</strong> A city includes its state (for example, Champaign, IL). Q1 includes sales from $10,000 through $5,000,000, inclusive. Q2 uses every sale-price row, without a price rule, so extreme values remain in the means.</p>
+    <p id="status" class="status" role="status">Loading and calculating the dataset...</p>
+
+    <section class="report-section" aria-labelledby="q1-heading">
+      <h2 id="q1-heading">Q1. Which city has the highest median sale price?</h2>
+      <p id="q1-answer" class="answer"></p>
+      <h3 class="chart-title">Median sale price by city (valid prices only)</h3>
+      <ol id="q1-chart" class="chart" aria-label="Median sale price by city"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>Median sale price in every city</caption>
+          <thead><tr><th scope="col">City</th><th scope="col">Median sale price</th><th scope="col">Valid sales</th></tr></thead>
+          <tbody id="q1-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q2-heading">
+      <h2 id="q2-heading">Q2. Which city's mean is furthest above its median?</h2>
+      <p id="q2-answer" class="answer"></p>
+      <p id="q2-explanation" class="answer"></p>
+      <h3 class="chart-title">Mean and median sale price by city (all rows)</h3>
+      <div class="legend" aria-label="Chart legend">
+        <span><i class="swatch mean-swatch" aria-hidden="true"></i>Mean</span>
+        <span><i class="swatch median-swatch" aria-hidden="true"></i>Median</span>
+      </div>
+      <ol id="q2-chart" class="chart" aria-label="Mean and median sale prices by city"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>Mean and median sale price in every city, using all rows</caption>
+          <thead><tr><th scope="col">City</th><th scope="col">Mean</th><th scope="col">Median</th><th scope="col">Mean above median</th></tr></thead>
+          <tbody id="q2-table"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
   <footer>
     <p>Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
@@ -109,53 +188,198 @@
         : (sorted[middle - 1] + sorted[middle]) / 2;
     }
 
-    async function renderMedians() {
-      const status = document.getElementById("status");
-      const cities = document.getElementById("cities");
+    function addCell(row, text) {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      row.append(cell);
+    }
 
+    function addChartRow(list, label, value, displayValue, maximum, colorClass) {
+      const item = document.createElement("li");
+      item.className = "chart-row";
+      const line = document.createElement("div");
+      line.className = "chart-label";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const amount = document.createElement("span");
+      amount.className = "chart-value";
+      amount.textContent = displayValue;
+      line.append(name, amount);
+      const track = document.createElement("div");
+      track.className = "bar-track";
+      const bar = document.createElement("div");
+      bar.className = `bar ${colorClass}`;
+      bar.style.width = `${Math.max(0, value / maximum * 100)}%`;
+      bar.setAttribute("aria-hidden", "true");
+      track.append(bar);
+      item.append(line, track);
+      list.append(item);
+    }
+
+    function setAnswer(elementId, parts) {
+      const answer = document.getElementById(elementId);
+      for (const part of parts) {
+        if (part.strong) {
+          const strong = document.createElement("strong");
+          strong.textContent = part.strong;
+          answer.append(strong);
+        } else {
+          answer.append(document.createTextNode(part.text));
+        }
+      }
+    }
+
+    async function renderReport() {
+      const status = document.getElementById("status");
       try {
         const response = await fetch("data/college_town_home_sales.csv");
         if (!response.ok) throw new Error("Could not load the dataset.");
 
         const rows = parseCsv(await response.text());
-        const headers = rows[0];
+        if (rows.length < 2) throw new Error("The dataset has no sale rows.");
+        const headers = rows[0].map((header) => header.replace(/^\uFEFF/, ""));
         const cityIndex = headers.indexOf("city");
+        const stateIndex = headers.indexOf("state");
         const priceIndex = headers.indexOf("sale_price");
-        const pricesByCity = new Map();
-
-        for (const row of rows.slice(1)) {
-          const city = row[cityIndex];
-          const price = Number(row[priceIndex]);
-          if (!city || !Number.isFinite(price) || price < 10000) continue;
-          if (!pricesByCity.has(city)) pricesByCity.set(city, []);
-          pricesByCity.get(city).push(price);
+        if ([cityIndex, stateIndex, priceIndex].some((index) => index < 0)) {
+          throw new Error("The dataset is missing a required column.");
         }
 
-        const results = [...pricesByCity.entries()]
-          .map(([city, prices]) => ({ city, median: median(prices), count: prices.length }))
-          .sort((a, b) => b.median - a.median);
+        const byCity = new Map();
+        for (const row of rows.slice(1)) {
+          const city = row[cityIndex];
+          const state = row[stateIndex];
+          const price = Number(row[priceIndex]);
+          if (!city || !state || !Number.isFinite(price)) {
+            throw new Error("A dataset row has a missing city, state, or sale price.");
+          }
+          const name = `${city}, ${state}`;
+          if (!byCity.has(name)) byCity.set(name, { all: [], valid: [] });
+          const sales = byCity.get(name);
+          sales.all.push(price);
+          if (price >= 10000 && price <= 5000000) sales.valid.push(price);
+        }
 
         const currency = new Intl.NumberFormat("en-US", {
           style: "currency",
           currency: "USD",
+          maximumFractionDigits: 2
+        });
+        const wholeCurrency = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
           maximumFractionDigits: 0
         });
+        const formatCurrency = (value) => Number.isInteger(value)
+          ? wholeCurrency.format(value)
+          : currency.format(value);
+        const percent = new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        });
+        const q1 = [...byCity.entries()]
+          .filter(([, sales]) => sales.valid.length > 0)
+          .map(([city, sales]) => ({
+            city,
+            median: median(sales.valid),
+            count: sales.valid.length
+          }))
+          .sort((a, b) => b.median - a.median);
+        const q2 = [...byCity.entries()]
+          .map(([city, sales]) => {
+            const mean = sales.all.reduce((sum, price) => sum + price, 0) / sales.all.length;
+            const med = median(sales.all);
+            return {
+              city,
+              mean,
+              median: med,
+              gap: (mean - med) / med * 100,
+              prices: sales.all
+            };
+          })
+          .sort((a, b) => b.gap - a.gap);
+        if (q1.length === 0 || q2.length === 0) throw new Error("No city price results could be calculated.");
 
-        cities.innerHTML = results.map(({ city, median: value, count }) => `
-          <article class="city-card">
-            <h2>${city}</h2>
-            <div class="median">${currency.format(value)}</div>
-            <div class="sales">${count.toLocaleString("en-US")} qualifying sales</div>
-          </article>
-        `).join("");
+        const q1Max = Math.max(...q1.map((result) => result.median));
+        const q1Chart = document.getElementById("q1-chart");
+        const q1Table = document.getElementById("q1-table");
+        for (const result of q1) {
+          addChartRow(q1Chart, result.city, result.median, formatCurrency(result.median), q1Max, "median-bar");
+          const row = document.createElement("tr");
+          addCell(row, result.city);
+          addCell(row, formatCurrency(result.median));
+          addCell(row, result.count.toLocaleString("en-US"));
+          q1Table.append(row);
+        }
+        setAnswer("q1-answer", [
+          { strong: q1[0].city },
+          { text: " has the highest median sale price at " },
+          { strong: formatCurrency(q1[0].median) },
+          { text: ", among sales priced from $10,000 to $5,000,000 inclusive." }
+        ]);
+
+        const q2Winner = q2[0];
+        const overFiveMillion = q2Winner.prices.filter((price) => price > 5000000);
+        const q2Max = Math.max(...q2.map((result) => result.mean));
+        const q2Chart = document.getElementById("q2-chart");
+        const q2Table = document.getElementById("q2-table");
+        for (const result of q2) {
+          const item = document.createElement("li");
+          item.className = "chart-row";
+          const line = document.createElement("div");
+          line.className = "chart-label";
+          const name = document.createElement("span");
+          name.textContent = result.city;
+          line.append(name);
+          const bars = document.createElement("div");
+          bars.className = "paired-bars";
+          for (const [label, value, colorClass] of [
+            ["Mean", result.mean, "mean-bar"],
+            ["Median", result.median, "median-bar"]
+          ]) {
+            const track = document.createElement("div");
+            track.className = "bar-track";
+            track.setAttribute("role", "img");
+            track.setAttribute("aria-label", `${label}: ${currency.format(value)}`);
+            const bar = document.createElement("div");
+            bar.className = `bar ${colorClass}`;
+            bar.style.width = `${Math.max(0, value / q2Max * 100)}%`;
+            bar.setAttribute("aria-hidden", "true");
+            track.append(bar);
+            bars.append(track);
+          }
+          item.append(line, bars);
+          q2Chart.append(item);
+
+          const row = document.createElement("tr");
+          addCell(row, result.city);
+          addCell(row, formatCurrency(result.mean));
+          addCell(row, formatCurrency(result.median));
+          addCell(row, `${percent.format(result.gap)}%`);
+          q2Table.append(row);
+        }
+        setAnswer("q2-answer", [
+          { strong: q2Winner.city },
+          { text: " has the largest mean-above-median gap: its mean of " },
+          { strong: formatCurrency(q2Winner.mean) },
+          { text: " is " },
+          { strong: `${percent.format(q2Winner.gap)}%` },
+          { text: ` above its median of ${formatCurrency(q2Winner.median)}, using all ${q2Winner.prices.length.toLocaleString("en-US")} sale rows.` }
+        ]);
+        const highestPrice = Math.max(...overFiveMillion);
+        document.getElementById("q2-explanation").textContent = overFiveMillion.length
+          ? `The gap is driven by the upper tail of the raw prices: ${q2Winner.city} has ${overFiveMillion.length} sale${overFiveMillion.length === 1 ? "" : "s"} above $5 million, including one at ${formatCurrency(highestPrice)}. Since Q2 includes every row, these unusually high sales pull the mean well above the median.`
+          : `The gap is driven by unusually high prices in the upper tail of ${q2Winner.city}'s sales. Since Q2 includes every row, those high values pull the mean above the median.`;
+
         status.hidden = true;
       } catch (error) {
-        status.textContent = "The dataset could not be loaded.";
+        status.classList.add("error");
+        status.textContent = "The report could not be calculated from the dataset.";
         console.error(error);
       }
     }
 
-    renderMedians();
+    renderReport();
   </script>
 </body>
 </html>
