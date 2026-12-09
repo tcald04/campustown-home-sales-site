@@ -116,6 +116,30 @@
     .bar-track { height: .65rem; background: var(--chart-track); border-radius: 1rem; overflow: hidden; }
     .bar { height: 100%; min-width: 2px; border-radius: inherit; }
     .paired-bars { display: grid; gap: .25rem; }
+    .rank-bar-all { background: var(--mean-color); }
+    .rank-bar-valid { background: var(--median-color); }
+    .change-track {
+      position: relative;
+      height: .75rem;
+      background: var(--chart-track);
+      border-radius: 1rem;
+    }
+    .change-zero {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: var(--subtle-text);
+    }
+    .change-bar {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      border-radius: 1rem;
+      background: var(--median-color);
+    }
+    .change-bar.negative { background: var(--error-color); }
     .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     caption {
@@ -154,7 +178,7 @@
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
     </header>
     <p class="intro">A report on sale prices across the cities and towns in the College-town home sales dataset. Both comparisons are calculated in this page from the source CSV.</p>
-    <p class="method"><strong>How to read this report:</strong> A city includes its state (for example, Champaign, IL). Q1 includes sales from $10,000 through $5,000,000, inclusive. Q2 uses every sale-price row, without a price rule, so extreme values remain in the means.</p>
+    <p class="method"><strong>How to read this report:</strong> A city includes its state (for example, Champaign, IL). A valid price is from $10,000 through $5,000,000, inclusive. Q1 and Q4 use valid prices; Q2 and Q3's first ranking use every row. Q3's second ranking uses valid prices only. Q4 uses the year in sale_date and compares 2025's median with 2024's.</p>
     <p id="status" class="status" role="status">Loading and calculating the dataset...</p>
 
     <section class="report-section" aria-labelledby="q1-heading">
@@ -186,6 +210,40 @@
           <caption>Mean and median sale price in every city, using all rows</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Mean</th><th scope="col">Median</th><th scope="col">Mean above median</th></tr></thead>
           <tbody id="q2-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q3-heading">
+      <h2 id="q3-heading">Q3. Which cities change rank when invalid prices are excluded?</h2>
+      <p id="q3-answer" class="answer"></p>
+      <h3 class="chart-title">City mean-price rank (rank 1 is highest)</h3>
+      <div class="legend" aria-label="Chart legend">
+        <span><i class="swatch mean-swatch" aria-hidden="true"></i>All rows</span>
+        <span><i class="swatch median-swatch" aria-hidden="true"></i>Valid prices only</span>
+      </div>
+      <p class="answer">Longer bars indicate a higher rank. Table means are shown to the nearest cent; ties share a rank and later ranks skip tied positions.</p>
+      <ol id="q3-chart" class="chart" aria-label="City mean-price ranks, all rows compared with valid prices"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>City mean sale price and rank under both rules</caption>
+          <thead><tr><th scope="col">City</th><th scope="col">All-rows rank</th><th scope="col">All-rows mean</th><th scope="col">Valid-price rank</th><th scope="col">Valid-price mean</th><th scope="col">Rank movement</th></tr></thead>
+          <tbody id="q3-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q4-heading">
+      <h2 id="q4-heading">Q4. How did median sale prices change by campus area?</h2>
+      <p id="q4-answer" class="answer"></p>
+      <h3 class="chart-title">Percent change in median sale price, 2024 to 2025</h3>
+      <p class="answer">Positive bars show increases; negative bars show decreases. Percent changes are rounded to two decimal places.</p>
+      <ol id="q4-chart" class="chart" aria-label="Percent change in valid-price median sale price by campus area"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>Valid-price median sale price by campus area</caption>
+          <thead><tr><th scope="col">Campus area (university)</th><th scope="col">2024 median</th><th scope="col">2025 median</th><th scope="col">Percent change</th><th scope="col">Valid sales (2024 / 2025)</th></tr></thead>
+          <tbody id="q4-table"></tbody>
         </table>
       </div>
     </section>
@@ -298,23 +356,40 @@
         const cityIndex = headers.indexOf("city");
         const stateIndex = headers.indexOf("state");
         const priceIndex = headers.indexOf("sale_price");
-        if ([cityIndex, stateIndex, priceIndex].some((index) => index < 0)) {
+        const universityIndex = headers.indexOf("university");
+        const saleDateIndex = headers.indexOf("sale_date");
+        if ([cityIndex, stateIndex, priceIndex, universityIndex, saleDateIndex].some((index) => index < 0)) {
           throw new Error("The dataset is missing a required column.");
         }
 
         const byCity = new Map();
+        const byCampusYear = new Map();
         for (const row of rows.slice(1)) {
           const city = row[cityIndex];
           const state = row[stateIndex];
           const price = Number(row[priceIndex]);
-          if (!city || !state || !Number.isFinite(price)) {
-            throw new Error("A dataset row has a missing city, state, or sale price.");
+          const university = row[universityIndex];
+          const saleDate = row[saleDateIndex];
+          if (!city || !state || !university || !Number.isFinite(price)) {
+            throw new Error("A dataset row has a missing city, state, university, or sale price.");
           }
           const name = `${city}, ${state}`;
           if (!byCity.has(name)) byCity.set(name, { all: [], valid: [] });
           const sales = byCity.get(name);
           sales.all.push(price);
-          if (price >= 10000 && price <= 5000000) sales.valid.push(price);
+          const validPrice = price >= 10000 && price <= 5000000;
+          if (validPrice) sales.valid.push(price);
+          if (saleDate) {
+            const yearMatch = /^(\d{4})-\d{2}-\d{2}$/.exec(saleDate);
+            if (!yearMatch) throw new Error("A dataset row has an invalid sale date.");
+            const year = Number(yearMatch[1]);
+            if (validPrice && (year === 2024 || year === 2025)) {
+              if (!byCampusYear.has(university)) byCampusYear.set(university, new Map());
+              const years = byCampusYear.get(university);
+              if (!years.has(year)) years.set(year, []);
+              years.get(year).push(price);
+            }
+          }
         }
 
         const currency = new Intl.NumberFormat("en-US", {
@@ -330,9 +405,14 @@
         const formatCurrency = (value) => Number.isInteger(value)
           ? wholeCurrency.format(value)
           : currency.format(value);
+        const formatExactMean = (value) => currency.format(value);
         const percent = new Intl.NumberFormat("en-US", {
           minimumFractionDigits: 1,
           maximumFractionDigits: 1
+        });
+        const exactPercent = new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
         });
         const q1 = [...byCity.entries()]
           .filter(([, sales]) => sales.valid.length > 0)
@@ -427,6 +507,165 @@
         document.getElementById("q2-explanation").textContent = overFiveMillion.length
           ? `The gap is driven by the upper tail of the raw prices: ${q2Winner.city} has ${overFiveMillion.length} sale${overFiveMillion.length === 1 ? "" : "s"} above $5 million, including one at ${formatCurrency(highestPrice)}. Since Q2 includes every row, these unusually high sales pull the mean well above the median.`
           : `The gap is driven by unusually high prices in the upper tail of ${q2Winner.city}'s sales. Since Q2 includes every row, those high values pull the mean above the median.`;
+
+        const rankCities = (priceType) => {
+          const ranked = [...byCity.entries()]
+            .filter(([, sales]) => priceType === "all" || sales.valid.length > 0)
+            .map(([city, sales]) => {
+              const prices = sales[priceType];
+              return {
+                city,
+                sum: prices.reduce((total, price) => total + price, 0),
+                count: prices.length,
+                mean: prices.reduce((total, price) => total + price, 0) / prices.length
+              };
+            })
+            .sort((a, b) => b.sum * a.count - a.sum * b.count);
+          let previous = null;
+          for (let index = 0; index < ranked.length; index += 1) {
+            const result = ranked[index];
+            if (previous && result.sum * previous.count === previous.sum * result.count) {
+              result.rank = previous.rank;
+            } else {
+              result.rank = index + 1;
+            }
+            previous = result;
+          }
+          return ranked;
+        };
+        const allMeanRanks = rankCities("all");
+        const validMeanRanks = rankCities("valid");
+        const validRankByCity = new Map(validMeanRanks.map((result) => [result.city, result]));
+        const q3 = allMeanRanks.map((result) => ({
+          ...result,
+          valid: validRankByCity.get(result.city)
+        }));
+        const q3Changes = q3.filter((result) => result.rank !== result.valid.rank);
+        const q3ChangeText = q3Changes.length
+          ? q3Changes.map((result) => {
+            const direction = result.valid.rank < result.rank ? "up" : "down";
+            return `${result.city} moves ${direction} ${Math.abs(result.valid.rank - result.rank)} ${Math.abs(result.valid.rank - result.rank) === 1 ? "position" : "positions"} (rank ${result.rank} to ${result.valid.rank})`;
+          }).join("; ")
+          : "No cities change rank";
+        document.getElementById("q3-answer").textContent =
+          `${q3ChangeText}. ${q3.length - q3Changes.length} ${q3.length - q3Changes.length === 1 ? "city is" : "cities are"} unchanged.`;
+
+        const q3Chart = document.getElementById("q3-chart");
+        const q3Table = document.getElementById("q3-table");
+        for (const result of q3) {
+          const item = document.createElement("li");
+          item.className = "chart-row";
+          const line = document.createElement("div");
+          line.className = "chart-label";
+          const name = document.createElement("span");
+          name.textContent = result.city;
+          const ranks = document.createElement("span");
+          ranks.className = "chart-value";
+          ranks.textContent = `All #${result.rank} / valid #${result.valid.rank}`;
+          line.append(name, ranks);
+          const bars = document.createElement("div");
+          bars.className = "paired-bars";
+          for (const [label, rank, colorClass] of [
+            ["All rows", result.rank, "rank-bar-all"],
+            ["Valid prices", result.valid.rank, "rank-bar-valid"]
+          ]) {
+            const track = document.createElement("div");
+            track.className = "bar-track";
+            track.setAttribute("role", "img");
+            track.setAttribute("aria-label", `${label}: rank ${rank}`);
+            const bar = document.createElement("div");
+            bar.className = `bar ${colorClass}`;
+            bar.style.width = `${(19 - rank) / 18 * 100}%`;
+            bar.setAttribute("aria-hidden", "true");
+            track.append(bar);
+            bars.append(track);
+          }
+          item.append(line, bars);
+          q3Chart.append(item);
+
+          const change = result.valid.rank - result.rank;
+          const movement = change === 0
+            ? "Unchanged"
+            : `${change < 0 ? "Up" : "Down"} ${Math.abs(change)} ${Math.abs(change) === 1 ? "position" : "positions"}`;
+          const row = document.createElement("tr");
+          addCell(row, result.city);
+          addCell(row, `#${result.rank}`);
+          addCell(row, formatExactMean(result.mean));
+          addCell(row, `#${result.valid.rank}`);
+          addCell(row, formatExactMean(result.valid.mean));
+          addCell(row, movement);
+          q3Table.append(row);
+        }
+
+        const campusResults = [...byCampusYear.entries()].map(([campus, years]) => {
+          const prices2024 = years.get(2024) || [];
+          const prices2025 = years.get(2025) || [];
+          if (prices2024.length === 0 || prices2025.length === 0) {
+            throw new Error(`The dataset has no valid-price sales in 2024 or 2025 for ${campus}.`);
+          }
+          const median2024 = median(prices2024);
+          const median2025 = median(prices2025);
+          return {
+            campus,
+            median2024,
+            median2025,
+            count2024: prices2024.length,
+            count2025: prices2025.length,
+            change: (median2025 - median2024) / median2024 * 100
+          };
+        }).sort((a, b) => b.change - a.change);
+        if (campusResults.length !== 11) throw new Error("The dataset does not contain all 11 campus areas.");
+        const largestIncrease = campusResults[0].change;
+        const increaseWinners = campusResults.filter((result) => result.change === largestIncrease);
+        const decreaseAreas = campusResults.filter((result) => result.change < 0);
+        const campusNames = increaseWinners.map((result) =>
+          `${result.campus} (${formatCurrency(result.median2024)} to ${formatCurrency(result.median2025)}, +${exactPercent.format(result.change)}%)`
+        ).join("; ");
+        const decreaseNames = decreaseAreas.length
+          ? decreaseAreas.map((result) => `${result.campus} (${exactPercent.format(result.change)}%)`).join("; ")
+          : "none";
+        document.getElementById("q4-answer").textContent =
+          `Largest increase: ${campusNames}. Campus areas with decreases: ${decreaseNames}.`;
+
+        const q4Chart = document.getElementById("q4-chart");
+        const q4Table = document.getElementById("q4-table");
+        const maxChange = Math.max(...campusResults.map((result) => Math.abs(result.change)));
+        for (const result of campusResults) {
+          const item = document.createElement("li");
+          item.className = "chart-row";
+          const line = document.createElement("div");
+          line.className = "chart-label";
+          const name = document.createElement("span");
+          name.textContent = result.campus;
+          const amount = document.createElement("span");
+          amount.className = "chart-value";
+          amount.textContent = `${result.change > 0 ? "+" : ""}${exactPercent.format(result.change)}%`;
+          line.append(name, amount);
+          const track = document.createElement("div");
+          track.className = "change-track";
+          track.setAttribute("role", "img");
+          track.setAttribute("aria-label", `${result.campus}: ${amount.textContent}`);
+          const zero = document.createElement("span");
+          zero.className = "change-zero";
+          zero.setAttribute("aria-hidden", "true");
+          const bar = document.createElement("span");
+          bar.className = `change-bar${result.change < 0 ? " negative" : ""}`;
+          const width = Math.abs(result.change) / maxChange * 50;
+          bar.style.width = `${width}%`;
+          bar.style.left = result.change < 0 ? `${50 - width}%` : "50%";
+          bar.setAttribute("aria-hidden", "true");
+          track.append(zero, bar);
+          item.append(line, track);
+          q4Chart.append(item);
+
+          const row = document.createElement("tr");
+          addCell(row, result.campus);
+          addCell(row, formatCurrency(result.median2024));
+          addCell(row, formatCurrency(result.median2025));
+          addCell(row, `${result.change > 0 ? "+" : ""}${exactPercent.format(result.change)}%`);
+          addCell(row, `${result.count2024.toLocaleString("en-US")} / ${result.count2025.toLocaleString("en-US")}`);
+          q4Table.append(row);
+        }
 
         status.hidden = true;
       } catch (error) {
