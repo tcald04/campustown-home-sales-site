@@ -177,8 +177,8 @@
       <h1>College-town home sales</h1>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
     </header>
-    <p class="intro">A report on sale prices across the cities and towns in the College-town home sales dataset. Both comparisons are calculated in this page from the source CSV.</p>
-    <p class="method"><strong>How to read this report:</strong> A city includes its state (for example, Champaign, IL). A valid price is from $10,000 through $5,000,000, inclusive. Q1 and Q4 use valid prices; Q2 and Q3's first ranking use every row. Q3's second ranking uses valid prices only. Q4 uses the year in sale_date and compares 2025's median with 2024's.</p>
+    <p class="intro">A report on sale prices across the cities and campus areas in the College-town home sales dataset. All six comparisons are calculated in this page from the complete source CSV.</p>
+    <p class="method"><strong>How to read this report:</strong> A city includes its state (for example, Champaign, IL). A valid price is from $10,000 through $5,000,000, inclusive. Q1 and Q4–Q6 use valid prices; Q2 and Q3's first ranking use every row. Q3's second ranking uses valid prices only. Q4 uses the year in sale_date and compares 2025's median with 2024's. Q5 days on market is contract_date minus list_date; rows missing either date are excluded. Q6 sums annual tax and sale price only for valid-price rows with annual tax greater than zero and less than 10% of sale price.</p>
     <p id="status" class="status" role="status">Loading and calculating the dataset...</p>
 
     <section class="report-section" aria-labelledby="q1-heading">
@@ -244,6 +244,35 @@
           <caption>Valid-price median sale price by campus area</caption>
           <thead><tr><th scope="col">Campus area (university)</th><th scope="col">2024 median</th><th scope="col">2025 median</th><th scope="col">Percent change</th><th scope="col">Valid sales (2024 / 2025)</th></tr></thead>
           <tbody id="q4-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q5-heading">
+      <h2 id="q5-heading">Q5. What is the median days on market for each campus area?</h2>
+      <p id="q5-answer" class="answer"></p>
+      <h3 class="chart-title">Median days on market by campus area</h3>
+      <ol id="q5-chart" class="chart" aria-label="Median days on market by campus area"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>Median days on market in every campus area</caption>
+          <thead><tr><th scope="col">Campus area (university)</th><th scope="col">Median days</th><th scope="col">Sales with both dates</th></tr></thead>
+          <tbody id="q5-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q6-heading">
+      <h2 id="q6-heading">Q6. What is the total annual property tax as a percent of total sale price?</h2>
+      <p id="q6-answer" class="answer"></p>
+      <h3 class="chart-title">Annual property tax burden by campus area</h3>
+      <p class="answer">For each area, total annual tax is divided by total sale price over the same eligible rows. Only valid-price rows with annual tax greater than $0 and less than 10% of sale price are included.</p>
+      <ol id="q6-chart" class="chart" aria-label="Total annual property tax as a percent of sale price by campus area"></ol>
+      <div class="table-wrap">
+        <table>
+          <caption>Tax and sale-price totals for eligible rows in every campus area</caption>
+          <thead><tr><th scope="col">Campus area (university)</th><th scope="col">Annual tax total</th><th scope="col">Sale-price total</th><th scope="col">Tax burden</th><th scope="col">Eligible sales</th></tr></thead>
+          <tbody id="q6-table"></tbody>
         </table>
       </div>
     </section>
@@ -357,13 +386,17 @@
         const stateIndex = headers.indexOf("state");
         const priceIndex = headers.indexOf("sale_price");
         const universityIndex = headers.indexOf("university");
+        const listDateIndex = headers.indexOf("list_date");
+        const contractDateIndex = headers.indexOf("contract_date");
         const saleDateIndex = headers.indexOf("sale_date");
-        if ([cityIndex, stateIndex, priceIndex, universityIndex, saleDateIndex].some((index) => index < 0)) {
+        const taxAnnualIndex = headers.indexOf("tax_annual_amount");
+        if ([cityIndex, stateIndex, priceIndex, universityIndex, listDateIndex, contractDateIndex, saleDateIndex, taxAnnualIndex].some((index) => index < 0)) {
           throw new Error("The dataset is missing a required column.");
         }
 
         const byCity = new Map();
         const byCampusYear = new Map();
+        const byCampusStats = new Map();
         for (const row of rows.slice(1)) {
           const city = row[cityIndex];
           const state = row[stateIndex];
@@ -379,6 +412,31 @@
           sales.all.push(price);
           const validPrice = price >= 10000 && price <= 5000000;
           if (validPrice) sales.valid.push(price);
+          if (validPrice) {
+            if (!byCampusStats.has(university)) {
+              byCampusStats.set(university, { daysOnMarket: [], taxTotal: 0, priceTotal: 0, taxCount: 0 });
+            }
+            const stats = byCampusStats.get(university);
+            const listDate = row[listDateIndex];
+            const contractDate = row[contractDateIndex];
+            if (listDate && contractDate) {
+              const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+              const listTimestamp = Date.parse(`${listDate}T00:00:00Z`);
+              const contractTimestamp = Date.parse(`${contractDate}T00:00:00Z`);
+              if (!datePattern.test(listDate) || !datePattern.test(contractDate)
+                || !Number.isFinite(listTimestamp) || !Number.isFinite(contractTimestamp)) {
+                throw new Error("A dataset row has an invalid listing or contract date.");
+              }
+              stats.daysOnMarket.push((contractTimestamp - listTimestamp) / 86400000);
+            }
+            const annualTax = row[taxAnnualIndex] === "" ? 0 : Number(row[taxAnnualIndex]);
+            if (!Number.isFinite(annualTax)) throw new Error("A dataset row has an invalid annual tax amount.");
+            if (annualTax > 0 && annualTax < price * 0.1) {
+              stats.taxTotal += annualTax;
+              stats.priceTotal += price;
+              stats.taxCount += 1;
+            }
+          }
           if (saleDate) {
             const yearMatch = /^(\d{4})-\d{2}-\d{2}$/.exec(saleDate);
             if (!yearMatch) throw new Error("A dataset row has an invalid sale date.");
@@ -414,6 +472,9 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
+        const formatDays = (value) => Number.isInteger(value)
+          ? value.toLocaleString("en-US")
+          : value.toLocaleString("en-US", { maximumFractionDigits: 1 });
         const q1 = [...byCity.entries()]
           .filter(([, sales]) => sales.valid.length > 0)
           .map(([city, sales]) => ({
@@ -665,6 +726,63 @@
           addCell(row, `${result.change > 0 ? "+" : ""}${exactPercent.format(result.change)}%`);
           addCell(row, `${result.count2024.toLocaleString("en-US")} / ${result.count2025.toLocaleString("en-US")}`);
           q4Table.append(row);
+        }
+
+        const q5Results = [...byCampusStats.entries()].map(([campus, stats]) => ({
+          campus,
+          median: median(stats.daysOnMarket),
+          count: stats.daysOnMarket.length
+        })).sort((a, b) => b.median - a.median || a.campus.localeCompare(b.campus));
+        if (q5Results.length !== 11 || q5Results.some((result) => result.count === 0)) {
+          throw new Error("The dataset does not contain days-on-market results for all 11 campus areas.");
+        }
+        const slowestMedian = q5Results[0].median;
+        const fastestMedian = q5Results[q5Results.length - 1].median;
+        const slowestAreas = q5Results.filter((result) => result.median === slowestMedian);
+        const fastestAreas = q5Results.filter((result) => result.median === fastestMedian);
+        document.getElementById("q5-answer").textContent =
+          `Slowest: ${slowestAreas.map((result) => `${result.campus} (${formatDays(result.median)} days)`).join("; ")}. Fastest: ${fastestAreas.map((result) => `${result.campus} (${formatDays(result.median)} days)`).join("; ")}.`;
+        const q5Chart = document.getElementById("q5-chart");
+        const q5Table = document.getElementById("q5-table");
+        const maxDays = Math.max(...q5Results.map((result) => result.median));
+        for (const result of q5Results) {
+          addChartRow(q5Chart, result.campus, result.median, `${formatDays(result.median)} days`, maxDays, "median-bar");
+          const row = document.createElement("tr");
+          addCell(row, result.campus);
+          addCell(row, formatDays(result.median));
+          addCell(row, result.count.toLocaleString("en-US"));
+          q5Table.append(row);
+        }
+
+        const q6Results = [...byCampusStats.entries()].map(([campus, stats]) => {
+          if (stats.taxCount === 0 || stats.priceTotal === 0) {
+            throw new Error(`The dataset has no eligible tax rows for ${campus}.`);
+          }
+          return {
+            campus,
+            taxTotal: stats.taxTotal,
+            priceTotal: stats.priceTotal,
+            count: stats.taxCount,
+            burden: stats.taxTotal / stats.priceTotal * 100
+          };
+        }).sort((a, b) => b.burden - a.burden || a.campus.localeCompare(b.campus));
+        if (q6Results.length !== 11) throw new Error("The dataset does not contain eligible tax results for all 11 campus areas.");
+        const highestBurden = q6Results[0];
+        const lowestBurden = q6Results[q6Results.length - 1];
+        document.getElementById("q6-answer").textContent =
+          `Highest: ${highestBurden.campus} at ${exactPercent.format(highestBurden.burden)}% (${formatCurrency(highestBurden.taxTotal)} annual tax / ${formatCurrency(highestBurden.priceTotal)} sale price). Lowest: ${lowestBurden.campus} at ${exactPercent.format(lowestBurden.burden)}% (${formatCurrency(lowestBurden.taxTotal)} annual tax / ${formatCurrency(lowestBurden.priceTotal)} sale price).`;
+        const q6Chart = document.getElementById("q6-chart");
+        const q6Table = document.getElementById("q6-table");
+        const maxBurden = Math.max(...q6Results.map((result) => result.burden));
+        for (const result of q6Results) {
+          addChartRow(q6Chart, result.campus, result.burden, `${exactPercent.format(result.burden)}%`, maxBurden, "median-bar");
+          const row = document.createElement("tr");
+          addCell(row, result.campus);
+          addCell(row, formatCurrency(result.taxTotal));
+          addCell(row, formatCurrency(result.priceTotal));
+          addCell(row, `${exactPercent.format(result.burden)}%`);
+          addCell(row, result.count.toLocaleString("en-US"));
+          q6Table.append(row);
         }
 
         status.hidden = true;
