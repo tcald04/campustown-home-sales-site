@@ -359,6 +359,19 @@
     .change-bar.negative { background: var(--error-color); }
     .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .insight-table { table-layout: fixed; }
+    .insight-table th:first-child, .insight-table td:first-child {
+      width: 58%;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .insight-table th:last-child, .insight-table td:last-child {
+      width: 42%;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .insight-table th:last-child { white-space: normal; overflow-wrap: anywhere; }
     caption {
       padding: 0 0 .65rem;
       text-align: left;
@@ -750,6 +763,38 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="insights-heading">
+      <h2 id="insights-heading">Insights</h2>
+      <article>
+        <h3 class="chart-title">P1. Data quality: extreme sale-price outliers</h3>
+        <p class="answer">Price outliers are one of the data issues flagged in the data description: 40 sales are below $10,000 and 31 are above $5,000,000, with the highest at $81,510,000. The report's rule keeps prices from $10,000 through $5,000,000 inclusive for price comparisons, excluding 71 rows from those analyses. It deliberately does not apply that filter to Q2, Q3's first ranking, or Q9, which use all rows (Q9 requires a sale date). Applying the price rule to all 35,442 CSV rows leaves 35,371 valid-price sales. The overall mean falls from $509,380.43 to $500,972.19, a decrease of $8,408.24 (1.65%), while the median remains $410,000 in both groups. The unchanged median shows that the center of this distribution is less affected, but the mean is sensitive even to a small number of extreme prices. The table compares the all-row mean with the mean under the site's stated valid-price rule. These bounds are an analysis choice, not a correction to the source records: excluded prices remain in the dataset and in analyses that explicitly use all rows.</p>
+        <div class="table-wrap">
+          <table class="insight-table">
+            <caption>Mean sale price before and after the valid-price rule</caption>
+            <thead><tr><th scope="col">Price set</th><th scope="col">Mean sale price (USD)</th></tr></thead>
+            <tbody>
+              <tr><td>All rows (35,442 sales)</td><td>$509,380.43</td></tr>
+              <tr><td>Valid prices ($10,000–$5,000,000; 35,371 sales)</td><td>$500,972.19</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article>
+        <h3 class="chart-title">P2. Working with a coding agent</h3>
+        <p class="answer">Working with GitHub Copilot was more tedious than I expected, though it offered a useful contrast to traditional analysis tools. The main difference is with SQL and Pandas in a notebook, I must know which functions to use and write the exact syntax myself, whereas Copilot chooses and implements the calculations automatically. This would make the agent better if it wasn't for the fact that the convenience comes at the cost of transparency, with me either asking to explain its work checking what it added myself or cross-reference its output compared to mine. For the first few questions, I did them in Tableau to make sure that Copilot wasn't hallucinating data, but since it was right for the first few questions, I ended up trusting whatever it did afterwards.</p>
+        <p class="answer">In addition, understanding what the workflow should look like for Copilot confused me. For example, I couldn’t preview changes the agent made without merging their pull request to the main branch and viewing the site live, and every time I merge its work, I need to prompt the specific framework to the new agent instance because it does not have the memories of the previous ones. Since other models that I’ve used before such as Claude and FigmaMake don’t have this issue, I am sure there is a way to set this up for Copilot, but I can’t infer what the setup would look like without making use of Visual Studio or some sort of extension of GitHub. Overall, since operating Copilot has its own tedious workflow that I’m not as familiar with compared to SQL and Pandas, I would stick to those tools, preferably Tableau, when the sole focus is on analyzing data.</p>
+      </article>
+    </section>
+
+    <section class="report-section" aria-labelledby="methods-heading">
+      <h2 id="methods-heading">Data and methods</h2>
+      <p class="answer"><strong>Dataset:</strong> College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
+      <p class="answer"><strong>Price scope:</strong> Valid prices are <strong>sale_price</strong> values from $10,000 to $5,000,000, inclusive. Q1, Q4–Q8, Q10, and Explore use valid prices. Q2 and Q3's first ranking use all rows; Q3's second ranking uses valid prices; Q9 uses all rows with a sale_date. Blank prices are excluded wherever a price is required.</p>
+      <p class="answer"><strong>Days on market:</strong> Calculated as contract_date minus list_date in days, using only rows with both dates. Blank dates are excluded, never treated as zero.</p>
+      <p class="answer"><strong>Missing values and outliers:</strong> Blank garage, basement, and fireplace features mean <em>Unknown</em>, not No. Blank dates or prices are excluded only from calculations that require them. Q6 includes rows only when tax_annual_amount is greater than zero and less than 10% of sale_price, in addition to the valid-price rule. Duplicate street addresses are retained because listing_id, not address, is the unique row key.</p>
+      <p class="answer"><strong>Definitions and summaries:</strong> City means city and state together (18 values); campus area means the university column (11 values). Year and month are taken from sale_date. Medians are used unless a question asks for the mean.</p>
     </section>
   </main>
   <footer>
