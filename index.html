@@ -233,10 +233,17 @@
       width: 100%;
       height: auto;
       color: var(--muted-text);
-      overflow: visible;
+      overflow: hidden;
       touch-action: none;
     }
-    .map-visual { position: relative; }
+    .map-visual {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      background: var(--panel-background);
+      touch-action: none;
+    }
     .map-label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     .map-city-label {
       position: absolute;
@@ -279,7 +286,8 @@
     .map-controls button { min-width: 2.5rem; font-size: 1.05rem; font-weight: 700; }
     .map-controls button:hover, .map-city-key-item:hover, .map-city-label:hover { border-color: var(--median-color); }
     .map-controls button:focus-visible, .map-city-key-item:focus-visible, .map-city-label:focus-visible { outline: 3px solid var(--median-color); outline-offset: 2px; }
-    .map-grid { stroke: var(--border); stroke-dasharray: 3 6; }
+    .map-grid { stroke: var(--border); stroke-dasharray: 3 6; pointer-events: none; }
+    .map-viewport-frame { fill: none; stroke: var(--border); stroke-width: 1; pointer-events: none; }
     .map-state { fill: color-mix(in srgb, var(--median-color) 12%, var(--panel-background)); stroke: var(--border); stroke-width: 1; stroke-linejoin: round; }
     .map-axis-label { fill: var(--subtle-text); font-size: 12px; }
     .map-marker { cursor: pointer; outline: none; }
@@ -795,7 +803,7 @@
 
       <div class="explore-panel">
         <h3>City map</h3>
-        <p class="explore-help">Markers use each city's median sale latitude and longitude in this dataset. Select a marker or city label to filter; select it again or clear the selection to show every city. Zoom with the controls or scroll, and drag the map to pan.</p>
+        <p class="explore-help">Markers use each city's median sale latitude and longitude in this dataset. Select a marker or city label to filter; select it again or clear the selection to show every city. Use the controls or scroll to zoom, drag to pan, or pinch on a touch screen.</p>
         <div class="map-controls" role="group" aria-label="Map zoom controls">
           <button id="explore-map-zoom-in" type="button" aria-label="Zoom in on map">+</button>
           <button id="explore-map-zoom-out" type="button" aria-label="Zoom out on map">−</button>
@@ -2405,28 +2413,50 @@
         const drawExploreMap = () => {
           const svg = document.getElementById("explore-map");
           const mapVisual = svg.parentElement;
-          const baseViewBox = { x: 0, y: 0, width: 760, height: 420 };
+          const left = 70;
+          const right = 683;
+          const top = 35;
+          const bottom = 347;
+          const baseViewBox = { x: left, y: top, width: right - left, height: bottom - top };
           let viewBox = { ...baseViewBox };
-          let activePointer = null;
-          let suppressMarkerClick = false;
+          const pointers = new Map();
+          let gesture = null;
+          let mapContent;
+          let mapGrid;
+          let mapMarkers;
+          const scale = () => (right - left) / viewBox.width;
+          const clientToMap = (clientX, clientY) => {
+            const rect = svg.getBoundingClientRect();
+            const x = (clientX - rect.left) * 760 / rect.width;
+            const y = (clientY - rect.top) * 420 / rect.height;
+            return {
+              x: viewBox.x + (x - left) / (right - left) * viewBox.width,
+              y: viewBox.y + (y - top) / (bottom - top) * viewBox.height
+            };
+          };
           const setViewBox = (nextViewBox) => {
             const width = Math.max(baseViewBox.width / 6, Math.min(baseViewBox.width, nextViewBox.width));
             const height = width * baseViewBox.height / baseViewBox.width;
             viewBox = {
-              x: Math.max(0, Math.min(baseViewBox.width - width, nextViewBox.x)),
-              y: Math.max(0, Math.min(baseViewBox.height - height, nextViewBox.y)),
+              x: Math.max(baseViewBox.x, Math.min(baseViewBox.x + baseViewBox.width - width, nextViewBox.x)),
+              y: Math.max(baseViewBox.y, Math.min(baseViewBox.y + baseViewBox.height - height, nextViewBox.y)),
               width,
               height
             };
-            svg.setAttribute("viewBox", `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`);
+            const mapScale = scale();
+            const mapTransform =
+              `matrix(${mapScale} 0 0 ${mapScale} ${left - viewBox.x * mapScale} ${top - viewBox.y * mapScale})`;
+            mapContent.setAttribute("transform", mapTransform);
+            mapMarkers.setAttribute("transform", mapTransform);
+            renderMapGrid();
             placeMapLabels();
           };
           focusExploreMapCity = (city) => {
-            const marker = [...svg.querySelectorAll(".map-marker")].find((item) => item.dataset.city === city);
-            const point = marker?.querySelector(".map-marker-dot");
+            const point = [...mapMarkers.querySelectorAll(".map-marker")]
+              .find((item) => item.dataset.city === city)?.dataset;
             if (!point) return;
-            const x = Number(point.getAttribute("cx"));
-            const y = Number(point.getAttribute("cy"));
+            const x = Number(point.x);
+            const y = Number(point.y);
             if (x >= viewBox.x && x <= viewBox.x + viewBox.width
               && y >= viewBox.y && y <= viewBox.y + viewBox.height) return;
             setViewBox({
@@ -2438,10 +2468,6 @@
           const cityPoints = new Map();
           const cityKey = document.getElementById("explore-map-key");
           cityKey.replaceChildren();
-          const left = 70;
-          const right = 683;
-          const top = 35;
-          const bottom = 347;
           const makeSvgElement = (name, attributes = {}) => {
             const element = document.createElementNS("http://www.w3.org/2000/svg", name);
             for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
@@ -2470,6 +2496,17 @@
             cityKey.append(keyItem);
           }
           svg.replaceChildren();
+          const defs = makeSvgElement("defs");
+          const clipPath = makeSvgElement("clipPath", { id: "explore-map-clip" });
+          clipPath.append(makeSvgElement("rect", {
+            x: left, y: top, width: right - left, height: bottom - top
+          }));
+          defs.append(clipPath);
+          svg.append(defs);
+          mapContent = makeSvgElement("g", { "clip-path": "url(#explore-map-clip)" });
+          mapGrid = makeSvgElement("g", { "aria-hidden": "true" });
+          mapMarkers = makeSvgElement("g", { "clip-path": "url(#explore-map-clip)" });
+          svg.append(mapContent, mapGrid, mapMarkers);
           for (const outline of usStateOutlineData) {
             const [state, region, pathData] = outline.split("|");
             const path = makeSvgElement("path", {
@@ -2481,20 +2518,38 @@
             const title = makeSvgElement("title");
             title.textContent = state;
             path.append(title);
-            svg.append(path);
+            mapContent.append(path);
           }
-          for (let index = 0; index <= 4; index += 1) {
-            const x = left + (right - left) * index / 4;
-            const y = top + (bottom - top) * index / 4;
-            svg.append(makeSvgElement("line", { x1: x, y1: top, x2: x, y2: bottom, class: "map-grid" }));
-            svg.append(makeSvgElement("line", { x1: left, y1: y, x2: right, y2: y, class: "map-grid" }));
-            const longitudeLabel = makeSvgElement("text", { x, y: bottom + 24, "text-anchor": "middle", class: "map-axis-label" });
-            longitudeLabel.textContent = `${(-125 + 59 * index / 4).toFixed(0)}°`;
-            svg.append(longitudeLabel);
-            const latitudeLabel = makeSvgElement("text", { x: left - 12, y: y + 4, "text-anchor": "end", class: "map-axis-label" });
-            latitudeLabel.textContent = `${(50 - 26 * index / 4).toFixed(0)}°`;
-            svg.append(latitudeLabel);
-          }
+          const frame = makeSvgElement("rect", {
+            x: left, y: top, width: right - left, height: bottom - top,
+            class: "map-viewport-frame"
+          });
+          svg.append(frame);
+          const renderMapGrid = () => {
+            mapGrid.replaceChildren();
+            for (let index = 0; index <= 4; index += 1) {
+              const x = left + (right - left) * index / 4;
+              const y = top + (bottom - top) * index / 4;
+              mapGrid.append(makeSvgElement("line", {
+                x1: x, y1: top, x2: x, y2: bottom, class: "map-grid"
+              }));
+              mapGrid.append(makeSvgElement("line", {
+                x1: left, y1: y, x2: right, y2: y, class: "map-grid"
+              }));
+              const longitudeLabel = makeSvgElement("text", {
+                x, y: bottom + 24, "text-anchor": "middle", class: "map-axis-label"
+              });
+              const mapLongitude = viewBox.x + viewBox.width * index / 4;
+              longitudeLabel.textContent = `${((mapLongitude - 70) / 10.4 - 125).toFixed(0)}°`;
+              mapGrid.append(longitudeLabel);
+              const latitudeLabel = makeSvgElement("text", {
+                x: left - 12, y: y + 4, "text-anchor": "end", class: "map-axis-label"
+              });
+              const mapLatitude = viewBox.y + viewBox.height * index / 4;
+              latitudeLabel.textContent = `${(50 - (mapLatitude - 35) / 12).toFixed(0)}°`;
+              mapGrid.append(latitudeLabel);
+            }
+          };
           cityNames.forEach((city) => {
             const point = cityPoints.get(city);
             const x = 70 + (point.longitude + 125) * 10.4;
@@ -2508,41 +2563,36 @@
             });
             marker.append(makeSvgElement("circle", { cx: x, cy: y, r: 13, class: "map-marker-highlight" }));
             marker.append(makeSvgElement("circle", { cx: x, cy: y, r: 7, class: "map-marker-dot" }));
+            marker.dataset.x = String(x);
+            marker.dataset.y = String(y);
             const title = makeSvgElement("title");
             title.textContent = city;
             marker.append(title);
-            marker.addEventListener("click", (event) => {
-              if (suppressMarkerClick) {
-                suppressMarkerClick = false;
-                event.preventDefault();
-                return;
-              }
-              selectCity(city);
-            });
+            marker.addEventListener("click", () => selectCity(city));
             marker.addEventListener("keydown", (event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                selectCity();
+                selectCity(city);
               }
             });
-            svg.append(marker);
+            mapMarkers.append(marker);
           });
+          svg.append(mapMarkers);
           const placeMapLabels = () => {
             const labelLayer = document.getElementById("explore-map-labels");
             if (getComputedStyle(labelLayer).display === "none") return;
             labelLayer.replaceChildren();
             const mapRect = svg.getBoundingClientRect();
-            const scaleX = mapRect.width / viewBox.width;
-            const scaleY = mapRect.height / viewBox.height;
+            const pixelScale = mapRect.width / 760;
+            const mapScale = scale();
             const placed = [];
             const offsets = [];
             for (const dy of [-14, 14, -36, 36, -58, 58, -80, 80, -102, 102, -124, 124, -146, 146]) {
               for (const dx of [10, -10, 30, -30]) offsets.push([dx, dy]);
             }
-            const markers = [...svg.querySelectorAll(".map-marker")].sort((a, b) =>
+            const markers = [...mapMarkers.querySelectorAll(".map-marker")].sort((a, b) =>
               Number(b.dataset.city === exploreCity.value) - Number(a.dataset.city === exploreCity.value));
             for (const marker of markers) {
-              const circle = marker.querySelector(".map-marker-dot");
               const label = document.createElement("button");
               label.type = "button";
               label.className = "map-city-label";
@@ -2554,8 +2604,8 @@
               label.textContent = marker.dataset.city.split(",")[0];
               label.addEventListener("click", () => selectCity(marker.dataset.city));
               labelLayer.append(label);
-              const pointX = Number(circle.getAttribute("cx"));
-              const pointY = Number(circle.getAttribute("cy"));
+              const pointX = Number(marker.dataset.x);
+              const pointY = Number(marker.dataset.y);
               if (pointX < viewBox.x || pointX > viewBox.x + viewBox.width
                 || pointY < viewBox.y || pointY > viewBox.y + viewBox.height) {
                 label.remove();
@@ -2563,8 +2613,8 @@
               }
               label.classList.toggle("is-selected", isSelected);
               label.setAttribute("aria-pressed", String(isSelected));
-              const x = (pointX - viewBox.x) * scaleX;
-              const y = (pointY - viewBox.y) * scaleY;
+              const x = (left + (pointX - viewBox.x) * mapScale) * pixelScale;
+              const y = (top + (pointY - viewBox.y) * mapScale) * pixelScale;
               let selectedRect = null;
               for (const [dx, dy] of offsets) {
                 label.style.left = `${x + dx}px`;
@@ -2587,16 +2637,14 @@
               placed.push(selectedRect);
             }
           };
-          placeMapLabels();
+          setViewBox(baseViewBox);
           const zoomAt = (factor, clientX, clientY) => {
-            const rect = svg.getBoundingClientRect();
-            const focusX = viewBox.x + (clientX - rect.left) / rect.width * viewBox.width;
-            const focusY = viewBox.y + (clientY - rect.top) / rect.height * viewBox.height;
+            const focus = clientToMap(clientX, clientY);
             const width = Math.max(baseViewBox.width / 6, Math.min(baseViewBox.width, viewBox.width / factor));
             const height = width * baseViewBox.height / baseViewBox.width;
             setViewBox({
-              x: focusX - (focusX - viewBox.x) * width / viewBox.width,
-              y: focusY - (focusY - viewBox.y) * height / viewBox.height,
+              x: focus.x - (focus.x - viewBox.x) * width / viewBox.width,
+              y: focus.y - (focus.y - viewBox.y) * height / viewBox.height,
               width,
               height
             });
@@ -2610,35 +2658,95 @@
             event.preventDefault();
             zoomAt(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.clientX, event.clientY);
           }, { passive: false });
+          const distanceBetween = ([first, second]) =>
+            Math.hypot(second.x - first.x, second.y - first.y);
+          const startGesture = () => {
+            const currentPointers = [...pointers.values()];
+            if (currentPointers.length >= 2) {
+              const [first, second] = currentPointers;
+              const center = {
+                x: (first.x + second.x) / 2,
+                y: (first.y + second.y) / 2
+              };
+              gesture = {
+                type: "pinch",
+                viewBox: { ...viewBox },
+                distance: Math.max(1, distanceBetween(currentPointers)),
+                focus: clientToMap(center.x, center.y)
+              };
+            } else if (currentPointers.length === 1) {
+              gesture = {
+                type: "pan",
+                viewBox: { ...viewBox },
+                pointer: currentPointers[0]
+              };
+            } else {
+              gesture = null;
+            }
+          };
           mapVisual.addEventListener("pointerdown", (event) => {
-            if (event.button !== 0 || event.target.closest(".map-marker, button")) return;
-            activePointer = { id: event.pointerId, x: event.clientX, y: event.clientY, viewBox: { ...viewBox }, moved: false };
+            if (event.button !== 0 || event.target.closest(".map-marker, .map-city-label, button")) return;
+            pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            startGesture();
           });
           window.addEventListener("pointermove", (event) => {
-            if (!activePointer || activePointer.id !== event.pointerId) return;
-            const deltaX = event.clientX - activePointer.x;
-            const deltaY = event.clientY - activePointer.y;
-            if (!activePointer.moved && Math.hypot(deltaX, deltaY) < 4) return;
-            activePointer.moved = true;
+            if (!pointers.has(event.pointerId)) return;
+            pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (pointers.size >= 2) {
+              if (gesture?.type !== "pinch") startGesture();
+              const currentPointers = [...pointers.values()];
+              const [first, second] = currentPointers;
+              const center = {
+                x: (first.x + second.x) / 2,
+                y: (first.y + second.y) / 2
+              };
+              const width = Math.max(baseViewBox.width / 6, Math.min(
+                baseViewBox.width,
+                gesture.viewBox.width * gesture.distance / Math.max(1, distanceBetween(currentPointers))
+              ));
+              const height = width * baseViewBox.height / baseViewBox.width;
+              const rect = svg.getBoundingClientRect();
+              const screenX = ((center.x - rect.left) * 760 / rect.width - left) / (right - left);
+              const screenY = ((center.y - rect.top) * 420 / rect.height - top) / (bottom - top);
+              svg.classList.add("is-panning");
+              setViewBox({
+                x: gesture.focus.x - screenX * width,
+                y: gesture.focus.y - screenY * height,
+                width,
+                height
+              });
+              return;
+            }
+            if (gesture?.type !== "pan") startGesture();
+            const pointer = [...pointers.values()][0];
+            const deltaX = pointer.x - gesture.pointer.x;
+            const deltaY = pointer.y - gesture.pointer.y;
+            if (Math.hypot(deltaX, deltaY) < 4) return;
             svg.classList.add("is-panning");
+            const rect = svg.getBoundingClientRect();
+            const mapScale = (right - left) / gesture.viewBox.width;
             setViewBox({
-              ...activePointer.viewBox,
-              x: activePointer.viewBox.x - deltaX * activePointer.viewBox.width / svg.getBoundingClientRect().width,
-              y: activePointer.viewBox.y - deltaY * activePointer.viewBox.height / svg.getBoundingClientRect().height
+              ...gesture.viewBox,
+              x: gesture.viewBox.x - deltaX * 760 / rect.width / mapScale,
+              y: gesture.viewBox.y - deltaY * 420 / rect.height / mapScale
             });
           });
           window.addEventListener("pointerup", (event) => {
-            if (!activePointer || activePointer.id !== event.pointerId) return;
-            if (activePointer.moved) {
-              suppressMarkerClick = true;
-              window.setTimeout(() => { suppressMarkerClick = false; }, 0);
+            if (!pointers.has(event.pointerId)) return;
+            pointers.delete(event.pointerId);
+            if (pointers.size) startGesture();
+            else {
+              gesture = null;
+              svg.classList.remove("is-panning");
             }
-            activePointer = null;
-            svg.classList.remove("is-panning");
           });
-          window.addEventListener("pointercancel", () => {
-            activePointer = null;
-            svg.classList.remove("is-panning");
+          window.addEventListener("pointercancel", (event) => {
+            pointers.delete(event.pointerId);
+            if (pointers.size) startGesture();
+            else {
+              gesture = null;
+              svg.classList.remove("is-panning");
+            }
           });
           window.addEventListener("resize", placeMapLabels, { passive: true });
         };
