@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>College-town home sales report</title>
   <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: light;
@@ -22,7 +26,9 @@
       --error-color: #a61b1b;
       --positive-color: #16794b;
       --quiet-color: #9aa8bc;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "DM Sans", sans-serif;
+      --font-display: "DM Serif Display", serif;
+      font-family: var(--font-body);
       color: var(--text);
       background: var(--page-background);
     }
@@ -46,6 +52,8 @@
     * { box-sizing: border-box; }
     body {
       max-width: 76rem;
+      font-size: 1rem;
+      line-height: 1.6;
       margin: 0 auto;
       padding: 2.5rem 1.25rem;
     }
@@ -73,8 +81,11 @@
     .section-nav a:hover { color: var(--median-color); text-decoration: underline; }
     .section-nav a:focus-visible { outline: 3px solid var(--median-color); outline-offset: 3px; }
     .section-nav .theme-toggle { margin-left: auto; }
-    h1 { margin: 0 0 .5rem; font-size: clamp(2rem, 5vw, 3.25rem); }
-    h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); }
+    h1 { margin: 0 0 .65rem; font-family: var(--font-display); font-size: clamp(2.35rem, 5vw, 3.6rem); font-weight: 400; line-height: 1.05; letter-spacing: -.035em; }
+    h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+    h3, h4 { line-height: 1.35; }
+    button, input, select, textarea { font-family: var(--font-body); }
+    svg text, svg tspan { font-family: var(--font-body); }
     .report-section, .report-section h2 { scroll-margin-top: 7rem; }
     .theme-toggle {
       flex: 0 0 auto;
@@ -88,7 +99,7 @@
     }
     .theme-toggle:hover { border-color: var(--muted-text); }
     .theme-toggle:focus-visible { outline: 3px solid var(--median-color); outline-offset: 2px; }
-    .intro { max-width: 48rem; color: var(--muted-text); line-height: 1.6; }
+    .intro { max-width: 48rem; color: var(--muted-text); font-size: 1.05rem; line-height: 1.65; }
     .method {
       margin: 1.5rem 0 2rem;
       padding: 1rem 1.25rem;
@@ -107,7 +118,7 @@
     }
     .answer { color: var(--muted-text); line-height: 1.6; }
     .answer strong { color: var(--text); }
-    .chart-title { margin: 1.5rem 0 .75rem; font-size: 1rem; }
+    .chart-title { margin: 1.6rem 0 .7rem; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; }
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -418,7 +429,7 @@
     .histogram-x-label { margin: .25rem 0 0; color: var(--muted-text); font-size: .85rem; text-align: center; }
     .median-key { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted-text); font-size: .875rem; }
     .median-key::before { width: 1.2rem; border-top: 2px dashed var(--mean-color); content: ""; }
-    .chart-axis-caption { margin: .2rem 0 0; color: var(--muted-text); font-size: .85rem; text-align: center; }
+    .chart-axis-caption { margin: .3rem 0 0; color: var(--muted-text); font-size: .82rem; font-weight: 600; letter-spacing: .015em; text-align: center; }
     .change-track {
       position: relative;
       height: .75rem;
@@ -487,11 +498,14 @@
     caption {
       padding: 0 0 .65rem;
       text-align: left;
+      font-size: .9rem;
       font-weight: 700;
+      line-height: 1.4;
+      letter-spacing: .005em;
       color: var(--text);
     }
     th, td { padding: .65rem .75rem; border-bottom: 1px solid var(--table-border); text-align: left; }
-    th { color: var(--muted-text); font-size: .875rem; }
+    th { color: var(--muted-text); font-size: .875rem; font-weight: 700; }
     td:not(:first-child), th:not(:first-child) { text-align: right; white-space: nowrap; }
     tbody tr:last-child td { border-bottom: 0; }
     .status { color: var(--subtle-text); }
@@ -519,6 +533,10 @@
       .chart-axis, .histogram-ticks { font-size: .68rem; }
       .histogram-layout { grid-template-columns: 1.6rem 1.8rem minmax(0, 1fr); gap: .25rem; }
       .histogram-svg { height: 12rem; }
+      .monthly-chart { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem .35rem; min-width: 0; min-height: 0; align-items: stretch; padding-top: .5rem; }
+      .monthly-chart-wrap { overflow-x: visible; }
+      .month-column { grid-template-rows: auto minmax(1rem, 5rem) auto; gap: .15rem; font-size: .72rem; }
+      .month-column > span:last-child { white-space: nowrap; }
       th, td { padding: .55rem .45rem; }
       .explore-panel { padding: .8rem .65rem; }
       .explore-charts { grid-template-columns: minmax(0, 1fr); }
@@ -542,7 +560,12 @@
       .explore-table tbody td::before { content: attr(data-label) ": "; color: var(--subtle-text); font-weight: 650; }
       .results-pagination { align-items: flex-start; flex-direction: column; }
     }
-    @media (max-width: 23rem) {
+    @media (min-width: 36.01rem) and (max-width: 48rem) {
+      .monthly-chart { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem .35rem; min-width: 0; min-height: 0; align-items: stretch; padding-top: .5rem; }
+      .monthly-chart-wrap { overflow-x: visible; }
+      .month-column { grid-template-rows: auto minmax(1rem, 5rem) auto; gap: .15rem; font-size: .72rem; }
+      .month-column > span:last-child { white-space: nowrap; }
+    }    @media (max-width: 23rem) {
       .range-number-line { grid-template-columns: minmax(0, 1fr); }
       .explore-stats { grid-template-columns: minmax(0, 1fr); }
     }
