@@ -442,6 +442,34 @@
     }
     .change-bar.negative { background: var(--error-color); }
     .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
+    .data-table-disclosure { display: flex; flex-direction: column; align-items: flex-end; margin-top: 1rem; }
+    .data-table-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .45rem;
+      min-height: 2.25rem;
+      padding: .3rem .15rem .3rem .4rem;
+      border: 0;
+      background: transparent;
+      color: var(--muted-text);
+      font: inherit;
+      font-size: .875rem;
+      cursor: pointer;
+    }
+    .data-table-toggle:hover { color: var(--text); }
+    .data-table-toggle:focus-visible { outline: 3px solid var(--median-color); outline-offset: 2px; border-radius: .25rem; }
+    .data-table-icon, .data-table-chevron { flex: 0 0 auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+    .data-table-icon { width: 1.05rem; height: 1.05rem; stroke-width: 1.4; }
+    .data-table-chevron { width: .85rem; height: .85rem; stroke-width: 1.7; transition: transform .2s ease; }
+    .data-table-toggle[aria-expanded="true"] .data-table-chevron { transform: rotate(180deg); }
+    .data-table-panel { display: grid; grid-template-rows: 0fr; width: 100%; opacity: 0; transition: grid-template-rows .25s ease, opacity .2s ease; }
+    .data-table-panel.is-open { grid-template-rows: 1fr; opacity: 1; }
+    .data-table-panel-inner { min-height: 0; overflow: hidden; }
+    .data-table-panel .table-wrap { margin-top: .45rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .data-table-panel, .data-table-chevron { transition-duration: .01ms; }
+    }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     .insight-table { table-layout: fixed; }
     .insight-table th:first-child, .insight-table td:first-child {
@@ -542,12 +570,23 @@
       <p id="q1-answer" class="answer"></p>
       <h3 class="chart-title">Median sale price by city (valid prices only)</h3>
       <ol id="q1-chart" class="chart" aria-label="Median sale price by city"></ol>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q1-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q1-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Median sale price in every city</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Median sale price</th><th scope="col">Valid sales</th></tr></thead>
           <tbody id="q1-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -562,12 +601,23 @@
       </div>
       <p class="chart-axis-caption">Sale price (USD)</p>
       <ol id="q2-chart" class="chart" aria-label="Mean and median sale prices by city"></ol>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q2-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q2-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Mean and median sale price in every city, using all rows</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Mean</th><th scope="col">Median</th><th scope="col">Mean above median</th></tr></thead>
           <tbody id="q2-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -582,12 +632,23 @@
       <p class="answer">Each line connects a city's rank using all rows to its rank using valid prices. Ties share a rank and later ranks skip tied positions.</p>
       <ol id="q3-chart" class="chart" aria-label="City mean-price ranks, all rows compared with valid prices"></ol>
       <p class="chart-axis-caption">Mean-price rank (rank 1 is highest)</p>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q3-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q3-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Ranking movement after excluding invalid prices</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Movement</th></tr></thead>
           <tbody id="q3-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -597,12 +658,23 @@
       <h3 class="chart-title">Percent change in median sale price, 2024 to 2025</h3>
       <p class="answer">Positive bars show increases; negative bars show decreases. Percent changes are rounded to two decimal places.</p>
       <ol id="q4-chart" class="chart" aria-label="Percent change in valid-price median sale price by campus area"></ol>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q4-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q4-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Valid-price median sale price by campus area</caption>
           <thead><tr><th scope="col">Campus area (university)</th><th scope="col">2024 median</th><th scope="col">2025 median</th><th scope="col">Percent change</th><th scope="col">Valid sales (2024 / 2025)</th></tr></thead>
           <tbody id="q4-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -617,12 +689,23 @@
       </div>
       <ol id="q5-chart" class="chart" aria-label="Days on market box plots by campus area"></ol>
       <p class="chart-axis-caption">Days on market</p>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q5-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q5-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Median days on market in every campus area</caption>
           <thead><tr><th scope="col">Campus area (university)</th><th scope="col">Median days</th><th scope="col">Sales with both dates</th></tr></thead>
           <tbody id="q5-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -633,12 +716,23 @@
       <p class="answer">For each area, total annual tax is divided by total sale price over the same eligible rows. Only valid-price rows with annual tax greater than $0 and less than 10% of sale price are included.</p>
       <ol id="q6-chart" class="chart" aria-label="Total annual property tax as a percent of sale price by campus area"></ol>
       <p class="chart-axis-caption">Annual property tax as a percentage of total sale price</p>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q6-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q6-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Tax and sale-price totals for eligible rows in every campus area</caption>
           <thead><tr><th scope="col">Campus area (university)</th><th scope="col">Annual tax total</th><th scope="col">Sale-price total</th><th scope="col">Tax burden</th><th scope="col">Eligible sales</th></tr></thead>
           <tbody id="q6-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -652,12 +746,23 @@
       <p id="q7-answer" class="answer" aria-live="polite"></p>
       <h3 class="chart-title">Median sale price by city</h3>
       <ol id="q7-chart" class="chart" aria-label="Median sale price by city for the selected number of bedrooms"></ol>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q7-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q7-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Median sale price and valid-price sales in every city</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Median sale price</th><th scope="col">Sales used</th></tr></thead>
           <tbody id="q7-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -678,12 +783,23 @@
       </div>
       <ol id="q8-chart" class="chart" aria-label="Days on market box plots by city within the selected price range"></ol>
       <p class="chart-axis-caption">Days on market</p>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q8-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q8-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Median days and sales with both dates in every city</caption>
           <thead><tr><th scope="col">City</th><th scope="col">Median days on market</th><th scope="col">Sales used</th></tr></thead>
           <tbody id="q8-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -702,12 +818,23 @@
       <div class="monthly-chart-wrap" role="region" aria-label="Scrollable monthly sales chart" tabindex="0">
         <ol id="q9-chart" class="monthly-chart" aria-label="Monthly sale counts for the selected city and year"></ol>
       </div>
-      <div class="table-wrap">
-        <table>
+      <div class="data-table-disclosure">
+        <button class="data-table-toggle" type="button" aria-expanded="false" aria-controls="q9-table-panel">
+          <svg class="data-table-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="3" width="15" height="14" rx="1.5"></rect><path d="M2.5 7.5h15M7.5 7.5V17M12.5 7.5V17"></path></svg>
+          <span>View data table</span>
+          <svg class="data-table-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg>
+        </button>
+        <div class="data-table-panel" id="q9-table-panel" aria-hidden="true" inert>
+          <div class="data-table-panel-inner">
+            <div class="table-wrap">
+<table>
           <caption>Sales in each month</caption>
           <thead><tr><th scope="col">Month</th><th scope="col">Sales</th></tr></thead>
           <tbody id="q9-table"></tbody>
         </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -912,6 +1039,19 @@
   </footer>
 
   <script>
+    document.querySelectorAll(".data-table-disclosure").forEach((disclosure) => {
+      const button = disclosure.querySelector(".data-table-toggle");
+      const panel = disclosure.querySelector(".data-table-panel");
+      const label = button.querySelector("span");
+      button.addEventListener("click", () => {
+        const expanded = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(expanded));
+        label.textContent = expanded ? "Hide data table" : "View data table";
+        panel.classList.toggle("is-open", expanded);
+        panel.setAttribute("aria-hidden", String(!expanded));
+        panel.inert = !expanded;
+      });
+    });
     const themeToggle = document.getElementById("theme-toggle");
     themeToggle.addEventListener("click", () => {
       const darkMode = document.documentElement.dataset.theme !== "dark";
